@@ -889,6 +889,7 @@ static void check_variables()
 static void start_dosbox(const std::string cmd_line)
 {
     markEmuThread();
+    switch2Step("emulation thread started");
     const char* const argv[2] = {"dosbox", cmd_line.c_str()};
     CommandLine com_line(cmd_line.empty() ? 1 : 2, argv);
     Config myconf(&com_line);
@@ -897,6 +898,7 @@ static void start_dosbox(const std::string cmd_line)
 
     /* Init the configuration system and add default values */
     DOSBOX_Init();
+    switch2Step("DOSBOX_Init done");
 
     // Forcibly load default config if user says so.
     if (const auto default_conf = retro_save_directory / "DOSBox-core.conf";
@@ -912,6 +914,7 @@ static void start_dosbox(const std::string cmd_line)
 
     check_variables();
     control->Init();
+    switch2Step("control->Init done");
 
     /* Init done, go back to the main thread */
     switchThread();
@@ -1172,6 +1175,7 @@ void retro_deinit()
 
 auto retro_load_game(const retro_game_info* const game) -> bool
 {
+    switch2Step("retro_load_game");
     gfx::pixel_format = RETRO_PIXEL_FORMAT_XRGB8888;
     retro::logDebug("Setting pixel format to RETRO_PIXEL_FORMAT_XRGB8888.");
     if (!environ_cb(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &gfx::pixel_format)) {
@@ -1183,8 +1187,16 @@ auto retro_load_game(const retro_game_info* const game) -> bool
 
     if (game && game->path) {
         try {
+#if defined(__SWITCH2__)
+            // Switch 2: the frontend's paths are absolute already; canonical()
+            // (realpath on newlib) is a suspect for the crash right after the
+            // content was loaded
+            load_path = std::filesystem::path(game->path).make_preferred();
+            switch2Step("content path taken");
+#else
             load_path =
                 std::filesystem::canonical(std::filesystem::path(game->path)).make_preferred();
+#endif
             game_path = load_path;
         }
         catch (const std::filesystem::filesystem_error& e) {
@@ -1217,6 +1229,7 @@ auto retro_load_game(const retro_game_info* const game) -> bool
         load_game_directory = game_path.parent_path();
     }
 
+    switch2Step("starting the emulation thread");
     emu_thread = std::thread(start_dosbox, from_u8string(load_path.u8string()));
     // Run dosbox until it sets its initial video mode.
     while (switchThread() != ThreadSwitchReason::VideoModeChange && !dosbox_exit)
@@ -1240,6 +1253,11 @@ auto retro_load_game_special(
 
 void retro_run()
 {
+    static bool first_run = true;
+    if (first_run) {
+        first_run = false;
+        switch2Step("first retro_run");
+    }
     if (dosbox_exit) {
         if (emu_thread.joinable()) {
             switchThread();
