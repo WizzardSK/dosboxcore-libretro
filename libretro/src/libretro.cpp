@@ -952,6 +952,7 @@ auto retro_api_version() -> unsigned
 
 void retro_set_environment(const retro_environment_t cb)
 {
+    switch2Step("retro_set_environment");
     /* Take the frontend's VFS when it offers one: CD images are opened through
        it (see BinaryFile), so content only the frontend can open - Android SAF
        content:// URIs - becomes loadable. */
@@ -1028,6 +1029,7 @@ void retro_get_system_info(retro_system_info* const info)
 
 void retro_get_system_av_info(retro_system_av_info* const info)
 {
+    switch2Step("retro_get_system_av_info");
     info->geometry.base_width = gfx::width;
     info->geometry.base_height = gfx::height;
     info->geometry.max_width = gfx::max_width;
@@ -1039,6 +1041,7 @@ void retro_get_system_av_info(retro_system_av_info* const info)
 
 void retro_init()
 {
+    switch2Step("retro_init");
     use_libretro_log_cb();
     retro::setMessageEnvCb(environ_cb);
 
@@ -1158,6 +1161,7 @@ void retro_init()
 
 void retro_deinit()
 {
+    switch2Step("retro_deinit");
     frontend_exit = true;
     if (emu_thread.joinable()) {
         if (!dosbox_exit) {
